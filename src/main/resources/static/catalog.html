@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catalog - Luna Jewelry</title>
+  <meta name="description" content="Browse rings, earrings, and necklaces in the Luna Jewelry catalog.">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
+    <div class="container">
+      <a class="navbar-brand" href="/">Luna Jewelry</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+          <li class="nav-item"><a class="nav-link active" href="/catalog.html">Catalog</a></li>
+          <li class="nav-item"><a class="nav-link" href="/contacts.html">Contacts</a></li>
+        </ul>
+        <a class="btn btn-outline-secondary" href="/cart.html">
+          Cart <span id="cart-count" class="badge text-bg-secondary badge-cart" style="display:none;">0</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="py-5">
+    <div class="container">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+        <div>
+          <p class="text-uppercase small-muted mb-1">Collection</p>
+          <h1 class="section-title mb-0">Catalog</h1>
+        </div>
+        <div class="d-flex flex-wrap gap-2" id="category-filters">
+          <a class="btn btn-outline-secondary btn-sm" data-category="" href="/catalog.html">All</a>
+          <a class="btn btn-outline-secondary btn-sm" data-category="RING" href="/catalog.html?category=RING">Rings</a>
+          <a class="btn btn-outline-secondary btn-sm" data-category="EARRINGS" href="/catalog.html?category=EARRINGS">Earrings</a>
+          <a class="btn btn-outline-secondary btn-sm" data-category="NECKLACE" href="/catalog.html?category=NECKLACE">Necklaces</a>
+        </div>
+      </div>
+
+      <div id="catalog-products" class="row g-4">
+        <div class="col-12 text-muted">Loading products...</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="fw-bold mb-2">Luna Jewelry</div>
+          <div class="small-muted">Elegant handmade jewelry for everyday moments.</div>
+        </div>
+        <div class="col-md-4">
+          <div class="fw-bold mb-2">Contacts</div>
+          <div class="small-muted">Phone: +1 (555) 123-45-67</div>
+          <div class="small-muted">Email: hello@lunajewelry.example</div>
+        </div>
+        <div class="col-md-4">
+          <div class="fw-bold mb-2">Information</div>
+          <div><a class="link-secondary" href="/contacts.html">Delivery & returns</a></div>
+          <div><a class="link-secondary" href="/privacy.html">Privacy policy</a></div>
+        </div>
+      </div>
+      <div class="small-muted mt-4">&copy; 2026 Luna Jewelry. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    function setActiveFilter(category) {
+      document.querySelectorAll('#category-filters [data-category]').forEach(link => {
+        const isActive = (link.getAttribute('data-category') || '') === (category || '');
+        link.classList.toggle('btn-brand', isActive);
+        link.classList.toggle('btn-outline-secondary', !isActive);
+      });
+    }
+
+    async function loadCatalog() {
+      const container = document.getElementById('catalog-products');
+      const category = getQueryParam('category') || '';
+      setActiveFilter(category);
+
+      const url = category ? `/api/products?category=${encodeURIComponent(category)}` : '/api/products';
+      try {
+        const products = await fetchJson(url);
+        if (!products.length) {
+          container.innerHTML = '<div class="col-12"><div class="empty-state">No products found in this category.</div></div>';
+          return;
+        }
+        container.innerHTML = products.map(p => `
+          <div class="col-6 col-md-4 col-lg-3">
+            <div class="card card-product h-100 border-0 shadow-sm">
+              <a href="/product.html?id=${p.id}">
+                <img src="${escapeHtml(p.imageUrl || 'https://picsum.photos/seed/fallback/800/800')}" class="card-img-top" alt="${escapeHtml(p.name)}">
+              </a>
+              <div class="card-body d-flex flex-column">
+                <div class="small-muted mb-1">${escapeHtml(categoryLabel(p.category))}</div>
+                <h2 class="card-title h6">
+                  <a class="text-decoration-none text-dark" href="/product.html?id=${p.id}">${escapeHtml(p.name)}</a>
+                </h2>
+                <div class="price mb-2">${formatPrice(p.price)}</div>
+                <div class="small mb-3 ${p.inStock ? 'text-success' : 'text-secondary'}">${p.inStock ? 'In stock' : 'Made to order'}</div>
+                <div class="mt-auto d-grid gap-2">
+                  <a class="btn btn-outline-secondary btn-sm" href="/product.html?id=${p.id}">Details</a>
+                  <button class="btn btn-brand btn-sm" ${p.inStock ? '' : 'disabled'} onclick='addCatalogItem(${JSON.stringify({id:p.id,name:p.name,price:p.price,imageUrl:p.imageUrl,slug:p.slug})}, this)'>
+                    ${p.inStock ? 'Add to cart' : 'Unavailable'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        container.innerHTML = '<div class="col-12"><div class="alert alert-warning">Could not load products. Please try again later.</div></div>';
+      }
+    }
+
+    function addCatalogItem(product, btn) {
+      addToCart(product, 1);
+      const original = btn.textContent;
+      btn.textContent = 'Added!';
+      btn.disabled = true;
+      setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 900);
+    }
+
+    loadCatalog();
+  </script>
+</body>
+</html>
